@@ -73,6 +73,12 @@ void wr_settings_init(const char *save_dir)
     xbox_SettingsHide(XS_GRAPHICS_TEXUP_ROADS);
     xbox_SettingsHide(XS_GRAPHICS_TEXUP_PRELOAD);
     xbox_SettingsHide(XS_DISPLAY_OVERSCAN);
+    xbox_SettingsHide(XS_ONLINE_MODE);      /* a single-player game: no online play here */
+    xbox_SettingsHide(XS_ONLINE_REACTIONS);
+    /* The System page's help for the row that adds PC SETTINGS (options_row.c);
+     * the toolkit's default names Burnout 3's menu. */
+    xbox_SettingsSetMenuEntryHint("Adds PC SETTINGS to the game's OPTIONS screen, under MUSIC TEST. It opens "
+                                  "this menu, as Back + Start or F1 does. From the next time OPTIONS opens.");
     xbox_SettingsHide(XS_INPUT_GLYPHS);
     /* settings.toml beside the saves (--save-dir), where recomp_save_dir
      * looks first. */

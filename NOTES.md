@@ -730,6 +730,10 @@ PC SETTINGS now opens a page of the OPTIONS screen itself
   The text elements stay, empty, as the cursor's places, so the screen's
   own arrows show on the selected value. Labels green, values yellow, the
   cursor's row brighter and its value pulsing.
+- RENDERER (2026-11-01; graphics.renderer, standard or native, the next start; standard
+  stays the default until native has been played). Rows every 24 now, 27 before, with the
+  right arrow further out for STANDARD [verified: run row1, its setting in settings.toml;
+  run row2 came up on native].
 - Checks (headless, RECOMP_MENU_ENTRY=force): runs page3, page4: every row
   drawn, left/right/A changes kept in settings.toml, NEXT START on a
   resolution change, QUIT GAME's second A logs "[QUIT] asked for", B back to
@@ -849,3 +853,33 @@ The final rel_mis hit the sound bug in README's known problems: the APU front en
 trapped, no interrupt is delivered again, se_frames stops at 75000 (reported to antbox's
 maintainer). 1 of 34 traced runs. Why the other 33 of the same code don't is not known.
 Fixed by the pin above, it should be: a bug this rare can't be shown gone by a few clean runs.
+
+## The overlay in the game's look, 2026-11-06
+
+MORE SETTINGS (and Back + Start, F1) opened the toolkit's own look, Burnout 3's;
+src/game/skin.c gives it Wreckless's, as Double-S.T.E.A.L 2's skin.c does there:
+the OPTIONS screen's background (scr_main2, stretched to the page as the game
+does) and its OPTIONS heading, its value arrows, green labels and yellow values,
+and the game's font, Font18.xpr. All read at start from the player's copy
+(data/Screen/optionUS.xpr, data/Fonts/Font18.xpr), each checked by an FNV-1a of
+its bytes; without the US art the overlay keeps its own look.
+- Font18's glyph boxes are the whole 32-texel line; cut to the band ASCII's
+  letters use, which is the cell the overlay sizes text by, or the letters come out
+  half size [verified: run win_skin, before and after].
+- Its letters are white, with a dark edge and dark counters, all under alpha:
+  coverage is alpha x red, or the holes of R, A, B fill in (R read as B)
+  [verified: the R glyph's pixels; run win_skin].
+- The background has the game's own A OK! / B BACK prompts in it, so the hint
+  sits above them (382) and the footer band starts at 368.
+- Not done: the menu sounds (the game's are in its sound bank, not read here).
+
+## Gate for antbox f99e016, 2026-11-18
+
+PASS (a second Linux machine, check.sh after regen; the pin stays ce364f4 until it is pushed). Regen: all 4266
+functions changed, the lifter keeping registers in locals (RECOMP_REGS_OUT); that machine built that
+code (md5 of recomp_0003.c matched). chk_mis 33.37 ms mean / 33.35 p99 after 40 s, se_frames
+167153, underruns 0. Wreckless does make 2D copies, which f99e016 now performs instead of
+dropping: two blits, 4096x16 format 0x1, 0x00C32000 to 0x00C42000 and to 0x00C52000 [verified:
+the run log; what they feed and whether any picture changed is not looked at]. Logs:
+work/t7/20261118-181253. The generated code for it is kept in src/game/recomp/gen-f99e016.
+On pinning: rebuild, and hide XS_ONLINE_MODE and XS_ONLINE_REACTIONS (single-player).

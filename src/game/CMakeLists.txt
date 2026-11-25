@@ -15,6 +15,7 @@ add_executable(wreckless
     pc_page.c
     picture.c
     settings.c
+    skin.c
     widescreen.c
     recomp/recomp_manual.c
     recomp/recomp_native.c

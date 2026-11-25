@@ -5,7 +5,7 @@
 # chk_mis, "moved by the title"), both with the APU's [APU-IRQ] line every
 # 5 s. The summary goes to work/check.txt. --configure makes build/linux
 # against the system's SDL2 and glslang when there is no build yet. On another
-# machine, copy src/game/recomp/gen over first: it is gitignored, and a stale
+# machine, copy src/game/recomp/gen over first (the farm does, .t7-needs): it is gitignored, and a stale
 # copy fails the link on duplicate sub_X symbols, or builds old code.
 set -u
 cd "$(dirname "$0")/.."
@@ -22,6 +22,10 @@ RECOMP_APU_TRACE=1 EVERY=120 tools/run.sh chk_demo 60 > work/runs/chk_demo.out 2
 RECOMP_APU_TRACE=1 tools/mission_drive.sh chk_mis 110 > work/runs/chk_mis.drive 2>&1
 {
     echo "host $(hostname), toolkit $(git -C "$(grep -m1 '^XBOXRECOMP_DIR' build/linux/CMakeCache.txt | cut -d= -f2)" rev-parse --short HEAD 2>/dev/null || echo '?')"
+    for n in chk_demo chk_mis; do   # the game falls back to the CPU rasteriser without Vulkan
+        v=$(grep -m1 -o '\[vulkan\] device up: [^,]*' work/runs/$n/run.log)
+        echo "$n graphics: ${v:-NO VULKAN DEVICE (CPU rasteriser: frame times mean nothing)}"
+    done
     echo "chk_demo: $(cat work/runs/chk_demo.out)"
     echo "chk_mis: $(tail -1 work/runs/chk_mis.drive); moved by the title: $(grep -c 'moved by the title' work/runs/chk_mis/run.log)"
     echo "last [APU-IRQ] line of chk_mis: $(grep '\[APU-IRQ\]' work/runs/chk_mis/run.log | tail -1)"

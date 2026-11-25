@@ -115,14 +115,14 @@ as one player (the game is single-player).
 The game's own OPTIONS screen has vibration, music, effects and engine
 volume, and a PC SETTINGS row under MUSIC TEST. It opens a page of the same
 screen, in the game's own lettering: widescreen, resolution, texture
-filtering, anti-aliasing, brighter menus, TV picture and fullscreen (left
+filtering, anti-aliasing, renderer, brighter menus, TV picture and fullscreen (left
 and right change them), MORE SETTINGS for everything else, QUIT GAME (A
 twice) and EXIT. MORE SETTINGS, Back + Start or F1 open the full settings
-menu, anywhere: a menu over the game, which pauses (Display, Graphics,
+menu, anywhere: a menu over the game in its own look, which pauses (Display, Graphics,
 Audio, Input, Power, Advanced).
 A setting tagged RESTART takes effect at the next start. B or Esc closes it.
-Graphics > Renderer offers the toolkit's new native renderer, off by default:
-it's still being tried out and isn't finished.
+RENDERER chooses the toolkit's new native renderer for the next start. STANDARD is the
+default: native is still being tried out and isn't finished.
 
 What you change there is kept in `settings.toml` beside the saves. The
 defaults are `bin/enhance.toml` (copied from `config/enhance.toml` at the

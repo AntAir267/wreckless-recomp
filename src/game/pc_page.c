@@ -163,6 +163,7 @@ static const struct { const char *label; int id; } k_rows[WR_PC_SETTINGS] = {
     { "RESOLUTION",     XS_GRAPHICS_RENDER_SCALE },
     { "TEXTURE FILTER", XS_GRAPHICS_ANISO },
     { "ANTI-ALIASING",  XS_GRAPHICS_AA },
+    { "RENDERER",       XS_GRAPHICS_RENDERER },     /* standard, native: the next start */
     { "BRIGHTER MENUS", XS_TITLE_0 },
     { "TV PICTURE",     XS_TITLE_0 + 1 },
     { "FULLSCREEN",     XS_DISPLAY_FULLSCREEN },
@@ -340,7 +341,7 @@ void wr_pc_page_draw(void)
             draw_text(PG_VX, y, 0xFF000000u | v << 16 | (uint32_t)(v * 0.85f) << 8 | (uint32_t)(v * 0.2f),
                       s_shown[WR_E_PC_VALUE(r)]);
             if (s_restart[r])
-                draw_text(PG_VX + 95, y, 0xFFB0B0B0u, "NEXT START");
+                draw_text(PG_VX + 135, y, 0xFFB0B0B0u, "NEXT START");
         } else {
             int i = r == WR_PC_ROW_MORE ? WR_E_PC_MORE : WR_E_PC_QUIT;
             uint32_t v = (uint32_t)(255.0f * pulse);

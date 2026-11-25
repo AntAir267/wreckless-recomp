@@ -136,6 +136,32 @@ static void palette(uint16_t c0, uint16_t c1, px pal[4])
     pal[3] = mix(pal[0], pal[1], 1, 2);
 }
 
+/* A whole DXT1 texture, w x h, to RGBA (skin.c's background). */
+static px *dxt1_decode(const uint8_t *src, int w, int h)
+{
+    px *img = calloc((size_t)w * h, sizeof *img);
+    int bx, by, i;
+
+    if (!img)
+        return NULL;
+    for (by = 0; by < h / 4; by++)
+        for (bx = 0; bx < w / 4; bx++) {
+            const uint8_t *c = src + ((size_t)by * (w / 4) + bx) * 8;
+            uint16_t c0 = (uint16_t)(c[0] | c[1] << 8), c1 = (uint16_t)(c[2] | c[3] << 8);
+            uint32_t idx = (uint32_t)c[4] | (uint32_t)c[5] << 8 | (uint32_t)c[6] << 16 | (uint32_t)c[7] << 24;
+            px pal[4];
+
+            palette(c0, c1, pal);
+            if (c0 <= c1) {             /* the 3-colour block: a half and clear */
+                pal[2] = mix(pal[0], pal[1], 1, 1);
+                pal[3].r = pal[3].g = pal[3].b = pal[3].a = 0;
+            }
+            for (i = 0; i < 16; i++)
+                img[(size_t)(by * 4 + i / 4) * w + bx * 4 + i % 4] = pal[idx >> (2 * i) & 3];
+        }
+    return img;
+}
+
 /* A whole DXT5 texture, w x h, to RGBA. */
 static px *dxt5_decode(const uint8_t *src, int w, int h)
 {
@@ -508,7 +534,7 @@ uint32_t wr_options_row_patch(uint32_t L)
         if (i < WR_E_PC_MORE && k % 4 >= 2) {             /* an arrow: the volumes' */
             memcpy(GP(def), GP(D + elems + 32 * (E_ARROW_L + (k % 4 - 2))), 32);
             wr32(def + 8, (rd32(def + 8) & 0xFFFF)
-                 | (uint32_t)(PG_VX + (k % 4 == 2 ? -20 : 70) + AWAY) << 16);
+                 | (uint32_t)(PG_VX + (k % 4 == 2 ? -20 : 110) + AWAY) << 16);
             wr32(def + 12, y);
             wr16(def + 0x1E, (uint16_t)WR_E_PC_VALUE(row));
         } else if (i == WR_E_PC_EXIT) {                   /* EXIT: OPTIONS' own */
@@ -554,4 +580,9 @@ uint32_t wr_options_row_patch(uint32_t L)
             fprintf(stderr, LOGP "OPTIONS: PC SETTINGS row added (layout copy at 0x%08X)\n", D);
     }
     return D;
+}
+
+uint8_t *wr_dxt_to_rgba(const uint8_t *src, int w, int h, int dxt)
+{
+    return (uint8_t *)(dxt == 1 ? dxt1_decode(src, w, h) : dxt5_decode(src, w, h));
 }

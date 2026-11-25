@@ -66,6 +66,7 @@
 #endif
 #include "platform/recomp_restart.h"   /* recomp_restart_init */
 #include "settings.h"                  /* the settings overlay's side of this title */
+#include "skin.h"
 #include "widescreen.h"                /* game.widescreen */
 
 /* RECOMP_TLS is required: the runtime defines the guest registers
@@ -420,6 +421,7 @@ int main(int argc, char **argv)
 
     /* The frame shape, before the window opens at it. */
     wr_widescreen_init();
+    wr_skin_init(s_game_dir);
 
     /* With RECOMP_FB_WINDOW set this opens the framebuffer window on the
      * main thread and runs the boot on a second one; otherwise it just
