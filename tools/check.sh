@@ -10,15 +10,22 @@
 set -u
 cd "$(dirname "$0")/.."
 mkdir -p work/runs
+# bin/ may hold the build a launcher plays, so a check builds into build/linux/bin,
+# unless bin/.check-target exists (an untracked marker: bin/ is the check's own there).
+if [ -e bin/.check-target ]; then bindir=$PWD/bin; else bindir=$PWD/build/linux/bin; fi
 if [ "${1:-}" = --configure ] && [ ! -f build/linux/build.ninja ]; then
     cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
           -DCMAKE_C_COMPILER=clang-20 -DCMAKE_CXX_COMPILER=clang++-20 \
-          -DCMAKE_EXE_LINKER_FLAGS=--ld-path=/usr/lib/llvm-20/bin/ld.lld \
+          -DCMAKE_EXE_LINKER_FLAGS=--ld-path=/usr/lib/llvm-20/bin/ld.lld -DWR_BIN_DIR="$bindir" \
           > work/check-configure.log 2>&1 || { echo "configure failed (work/check-configure.log)"; exit 1; }
+elif [ -f build/linux/CMakeCache.txt ] && ! grep -qx "WR_BIN_DIR:PATH=$bindir" build/linux/CMakeCache.txt; then
+    cmake -S . -B build/linux -DWR_BIN_DIR="$bindir" > work/check-configure.log 2>&1 \
+        || { echo "reconfigure failed (work/check-configure.log)"; exit 1; }
 fi
 ninja -C build/linux > work/check-build.log 2>&1 \
     || { echo "build failed (work/check-build.log)"; tail -20 work/check-build.log; exit 1; }
-RECOMP_APU_TRACE=1 EVERY=120 tools/run.sh chk_demo 60 > work/runs/chk_demo.out 2>&1
+export BIN=$bindir/wreckless
+RECOMP_APU_TRACE=1 EVERY=120 tools/run.sh chk_demo 60 "$BIN" > work/runs/chk_demo.out 2>&1
 RECOMP_APU_TRACE=1 tools/mission_drive.sh chk_mis 110 > work/runs/chk_mis.drive 2>&1
 {
     echo "host $(hostname), toolkit $(git -C "$(grep -m1 '^XBOXRECOMP_DIR' build/linux/CMakeCache.txt | cut -d= -f2)" rev-parse --short HEAD 2>/dev/null || echo '?')"

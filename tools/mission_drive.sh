@@ -10,7 +10,13 @@ name=$1; secs=${2:-150}; out=work/runs/$name
  RECOMP_TRACE="frametime=$PWD/work/ft-$name.csv${TRACE:+,$TRACE}" EVERY=${EVERY:-120} \
  tools/run.sh $name $secs ${BIN:-bin/wreckless} > work/runs/$name.out 2>&1 &)
 sleep 2
-until grep -q 'mapA01\\st_demo.tac' $out/run.log 2>/dev/null; do sleep 2; done
+# give up (no drive) if A-1 never loads before the run's own time is up
+t0=$SECONDS
+until grep -q 'mapA01\\st_demo.tac' $out/run.log 2>/dev/null; do
+    grep -q '^exit=' work/runs/$name.out 2>/dev/null && { echo "A-1 never loaded"; cat work/runs/$name.out; exit 1; }
+    (( SECONDS - t0 > secs + 30 )) && { echo "A-1 never loaded"; exit 1; }
+    sleep 2
+done
 sleep 4; echo start >> work/padlive
 sleep 8; printf 'rt:3000\nrt+lleft:1500\nrt:30000\n' >> work/padlive
 until grep -q '^exit=' work/runs/$name.out 2>/dev/null; do sleep 2; done

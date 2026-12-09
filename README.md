@@ -154,12 +154,35 @@ instead (`RECOMP_RENDER_SCALE=1 bin/wreckless`).
 
 ## Status
 
-Early, and not finished. Played by hand in a window with a controller: missions
-A-1, A-2 and B-1, and the current build briefly, without problems. The menus,
-the attract demo, saving and loading have also been checked by scripted runs.
-The game has not been played through to the end.
-Linux only, and run so far on an NVIDIA RTX 4070 and a Radeon 890M (RADV). The
-Steam Deck build hasn't been played on a Deck.
+**Stage: early alpha.** Playable but not finished, and not played to the end.
+
+Toolkit: AntBox, public commit
+[`6c71b2d`](https://github.com/AntAir267/antbox/commit/6c71b2d) (2026-11-24), the
+commit in `ANTBOX_PIN`. The v0.1.0-alpha AppImage on the Releases page
+(2026-11-01) is older than this code and toolkit; build from source for the
+newest.
+
+What works: the menus, the OPTIONS screen with this port's own settings page,
+the attract demo, saving and loading, and the missions tried so far.
+
+Tested by hand (a person playing, in a window, with a controller):
+- Missions A-1, A-2 and B-1, without problems.
+- The current build, briefly.
+- On an NVIDIA RTX 4070 and a Radeon 890M (RADV), both on Linux.
+
+Tested by script (automatic runs, no player):
+- The title screen, the attract demo, the menus to mission A-1, and driving in
+  A-1. These run on every toolkit update on an NVIDIA card. The current build
+  also passed them on a Steam Deck.
+- Saving and loading, in earlier builds.
+- A second controller plugged in late.
+
+Not tested yet:
+- The rest of scenarios A and B and everything after them, and the ending.
+- The two-player modes.
+- The Steam Deck build played by hand. It has only had scripted runs on a Deck.
+- Any Intel graphics.
+- Windows: there is no Windows build.
 
 Known problems:
 - The opening cutscene before scenario B ended at once in play sessions; it

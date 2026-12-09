@@ -3,14 +3,29 @@
   "system": "Xbox",
   "type": "recomp",
   "wikidata": "Q8037704",
-  "original": { "region": "USA" },
+  "original": {
+    "region": "USA"
+  },
   "project": "wreckless-recomp",
   "status": "released",
   "started": "2026-10-26",
-  "targets": ["Linux"],
+  "targets": [
+    "Linux"
+  ],
   "toolchain": "Antbox",
   "approach": "The game's x86 code recompiled to C; native kernel replacement; graphics, sound and USB chips still simulated, drawn with Vulkan",
-  "notes": "Early. Missions A-1, A-2 and B-1 played by hand, not yet played to the end. Adds widescreen, higher resolution and a settings page in the game's own OPTIONS screen; any controller works, plugged in at any time. Run so far on an NVIDIA RTX 4070 and a Radeon 890M. Needs your own copy of the game.",
-  "maintainers": [{ "name": "AntAir267", "link": "https://github.com/AntAir267" }],
-  "links": [{ "label": "Toolkit (antbox)", "url": "https://github.com/AntAir267/antbox" }]
+  "notes": "Early alpha, not played to the end. Played by hand: missions A-1, A-2 and B-1, on an NVIDIA RTX 4070 and a Radeon 890M. Checked by script on every toolkit update (title, attract demo, menus, driving in A-1), and on a Steam Deck. Not tested yet: the rest of the game, two-player modes, Intel graphics, the Deck played by hand. Adds widescreen, higher resolution and a settings page in the game's own OPTIONS screen; any controller works, plugged in at any time. Linux only. Built on AntBox 6c71b2d; the v0.1.0-alpha AppImage is older. Needs your own copy of the game.",
+  "maintainers": [
+    {
+      "name": "AntAir267",
+      "link": "https://github.com/AntAir267"
+    }
+  ],
+  "links": [
+    {
+      "label": "Toolkit (antbox)",
+      "url": "https://github.com/AntAir267/antbox"
+    }
+  ],
+  "version": "0.1.0-alpha"
 }
