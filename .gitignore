@@ -26,3 +26,6 @@ __pycache__/
 
 # The release's tools (tools/release/linux.sh says what goes here)
 /third_party
+
+# Candidate toolkit for `t7 cross-check antbox@REF` (placed by cross-check)
+/antbox-candidate/

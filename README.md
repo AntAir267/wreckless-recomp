@@ -157,7 +157,7 @@ instead (`RECOMP_RENDER_SCALE=1 bin/wreckless`).
 **Stage: early alpha.** Playable but not finished, and not played to the end.
 
 Toolkit: AntBox, public commit
-[`6c71b2d`](https://github.com/AntAir267/antbox/commit/6c71b2d) (2026-11-24), the
+[`3b5e7ab`](https://github.com/AntAir267/antbox/commit/3b5e7ab3) (2026-12-10), the
 commit in `ANTBOX_PIN`. The v0.1.0-alpha AppImage on the Releases page
 (2026-11-01) is older than this code and toolkit; build from source for the
 newest.
@@ -185,6 +185,9 @@ Not tested yet:
 - Windows: there is no Windows build.
 
 Known problems:
+- On the Steam Deck this toolkit version shows about one frame in twenty late
+  (50 ms instead of 33 ms) in missions; the previous version did not. Being
+  looked at in AntBox.
 - The opening cutscene before scenario B ended at once in play sessions; it
   plays in scripted runs.
 - The sound could stop for good during a mission, rarely (once in 34 scripted runs, on
