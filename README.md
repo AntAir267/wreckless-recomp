@@ -75,6 +75,9 @@ It needs glibc 2.38 or newer (Linux from 2023 on), Vulkan, and the desktop's usu
 libraries (X11, Wayland, ALSA, PulseAudio); the setup says if one is missing. There's
 no Windows build yet. To build it yourself instead, see below.
 
+Setup copies the game into its own folder and checks the copy before it replaces an
+earlier one; it never changes or removes your own files.
+
 ## Playing
 
 Built by hand, you need your own disc too: *Wreckless - The Yakuza
@@ -158,9 +161,8 @@ instead (`RECOMP_RENDER_SCALE=1 bin/wreckless`).
 
 Toolkit: AntBox, public commit
 [`3b5e7ab`](https://github.com/AntAir267/antbox/commit/3b5e7ab3) (2026-12-10), the
-commit in `ANTBOX_PIN`. The v0.1.0-alpha AppImage on the Releases page
-(2026-11-01) is older than this code and toolkit; build from source for the
-newest.
+commit in `ANTBOX_PIN`. The v0.1.1-alpha AppImage on the Releases page was built with
+AntBox from two days later (2026-12-12).
 
 What works: the menus, the OPTIONS screen with this port's own settings page,
 the attract demo, saving and loading, and the missions tried so far.
@@ -168,7 +170,7 @@ the attract demo, saving and loading, and the missions tried so far.
 Tested by hand (a person playing, in a window, with a controller):
 - Missions A-1, A-2 and B-1, without problems.
 - The current build, briefly.
-- On an NVIDIA RTX 4070 and a Radeon 890M (RADV), both on Linux.
+- On an NVIDIA RTX 4070 and an AMD Radeon integrated GPU (RADV), both on Linux.
 
 Tested by script (automatic runs, no player):
 - The title screen, the attract demo, the menus to mission A-1, and driving in

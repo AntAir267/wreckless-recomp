@@ -105,7 +105,7 @@ build). NOTES.md keeps the record of each fix and why.
 Measure, then cut the layers; never change the game's timing; the checks
 (chk_demo, chk_mis) must still pass. Numbers so far, A-1 with the
 scripted drive (RECOMP_TRACE=frametime, work/ft-chk_mis.csv, 2026-10-26,
-Win Max 2, render scale 2):
+a laptop, render scale 2):
 - Frame 33.4 ms (the game's 30 fps), p99 33.6 ms.
 - Process CPU 51.6 ms a frame: 1.5 cores busy for a 733 MHz console.
 - Executor (push buffer to Vulkan) busy 14.1 ms a frame, idle 8.1.
@@ -143,7 +143,7 @@ The project's goals: small ones any time (widescreen, resolution,
 filtering); the heavy ones once the game plays start to finish at its
 defaults with no known crashes. Each its own option, on or off by default
 as suits the game, the original look always reachable, and what is on by
-default at full frame rate on the Win Max 2. Ideas:
+default at full frame rate on the laptop. Ideas:
 - [x] Per-fragment W-buffer depth (toolkit 6b75477, in antbox's maintainer's
       next batch): the play report's "objects in the wrong order". Depth and motion
       data kept available for later passes is still to plan.

@@ -665,7 +665,7 @@ maintainer, out of Double-S.T.E.A.L 2's work (its NOTES.md "Overhead").
   (Mission speed).
 - The lowered wait sleeps only under pacing "sleep", so config/enhance.toml
   names present.pacing = "sleep", spin_lead = 8 (Balanced), as DS2 does.
-- A/B on the Win Max (work/ab/ab.sh: A-1's scripted drive, 110 s a run,
+- A/B on a laptop (work/ab/ab.sh: A-1's scripted drive, 110 s a run,
   interleaved; per-thread CPU from /proc over 40 s of the mission, frames
   after 40 s; the machine at load 5-7 from other sessions) [measured]:
 
@@ -880,6 +880,5 @@ functions changed, the lifter keeping registers in locals (RECOMP_REGS_OUT); tha
 code (md5 of recomp_0003.c matched). chk_mis 33.37 ms mean / 33.35 p99 after 40 s, se_frames
 167153, underruns 0. Wreckless does make 2D copies, which f99e016 now performs instead of
 dropping: two blits, 4096x16 format 0x1, 0x00C32000 to 0x00C42000 and to 0x00C52000 [verified:
-the run log; what they feed and whether any picture changed is not looked at]. Logs:
-work/t7/20261118-181253. The generated code for it is kept in src/game/recomp/gen-f99e016.
+the run log; what they feed and whether any picture changed is not looked at]. The generated code for it is kept in src/game/recomp/gen-f99e016.
 On pinning: rebuild, and hide XS_ONLINE_MODE and XS_ONLINE_REACTIONS (single-player).

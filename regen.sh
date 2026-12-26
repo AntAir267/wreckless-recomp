@@ -63,7 +63,12 @@ for f in "$SEEDS_JSON" "seeds_crosscheck$SUFFIX.json"; do
     [[ -f "$WR/config/$f" ]] && SEEDS+=(--seed-functions "$WR/config/$f")
 done
 
-if [[ "${1:-}" == "--disasm" || ! -f "$OUT/disasm/functions.json" ]]; then
+# The disassembly is redone when the toolkit's commit is not the one it was made with: AntBox's
+# disassembler changes (2026-12-07..09, pointer harvesting, jmp-only bodies) moved 12 functions,
+# and a cached disassembly had kept the old boundaries (the bundled translator, which always
+# disassembles afresh, no longer matched regen.sh's code).
+TK_NOW=$(git -C "$RECOMP" rev-parse HEAD 2>/dev/null || echo unknown)
+if [[ "${1:-}" == "--disasm" || ! -f "$OUT/disasm/functions.json" || "$(cat "$OUT/disasm.toolkit" 2>/dev/null)" != "$TK_NOW" ]]; then
     echo "==> xbe_parser"
     (cd "$RECOMP" && "$PY" -m tools.xbe_parser "$XBE" \
         --json "$OUT/analysis.json" --quiet) || exit 1
@@ -78,6 +83,7 @@ if [[ "${1:-}" == "--disasm" || ! -f "$OUT/disasm/functions.json" ]]; then
     (cd "$RECOMP" && "$PY" tools/ghidra_naming/merge_names.py --apply \
         --names-json     tools/ghidra_naming/xdk_names.json \
         --functions-json "$OUT/disasm/functions.json") | tail -1
+    echo "$TK_NOW" > "$OUT/disasm.toolkit"
 fi
 
 echo "==> func_id"

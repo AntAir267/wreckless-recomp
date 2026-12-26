@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include "sha256.h"
 #include "overlay/overlay_font_ui.h"
 
@@ -69,6 +70,21 @@ static int exists(const char *p)
 {
     SDL_PathInfo i;
     return SDL_GetPathInfo(p, &i);
+}
+
+/* A link is never followed when something is removed or written: what it leads to is the player's. */
+static int is_link(const char *p)
+{
+    struct stat s;
+    return !lstat(p, &s) && S_ISLNK(s.st_mode);
+}
+
+/* p with every link resolved, or p itself */
+static void real_path(char *out, size_t n, const char *p)
+{
+    char *r = realpath(p, NULL);
+    SDL_strlcpy(out, r ? r : p, n);
+    free(r);
 }
 
 static char *read_text(const char *p)
@@ -264,59 +280,14 @@ static int find_game(const char *root, char *out, size_t n)
     return f.found;
 }
 
-/* checks the disc's files under src, then copies them into the user folder's game/ */
-static int check_and_copy(const char *src)
-{
-    if (!load_manifest()) {
-        say("The download is incomplete", "its list of the game's files is missing");
-        return 0;
-    }
-    char dst_root[1024];
-    path(dst_root, sizeof dst_root, user, "game");
-    int same = !SDL_strcmp(src, dst_root);
-    for (int i = 0; i < nmanifest; i++) {
-        char p[1024], hex[65];
-        set_progress((double)i / nmanifest);
-        say("Checking your copy of Wreckless", manifest[i].rel);
-        if (!resolve_ci(src, manifest[i].rel, p, sizeof p)) {
-            char m[512];
-            SDL_snprintf(m, sizeof m, "%s is missing: this needs the US Xbox disc of Wreckless", manifest[i].rel);
-            say("This isn't the US disc of Wreckless", m);
-            return 0;
-        }
-        if (!file_sha256(p, hex, NULL) || SDL_strcmp(hex, manifest[i].sha)) {
-            char m[512];
-            SDL_snprintf(m, sizeof m, "%s isn't the US disc's (another version, or damaged)", manifest[i].rel);
-            say("This isn't the US disc of Wreckless", m);
-            return 0;
-        }
-        if (!same) {
-            char d[1024];
-            path(d, sizeof d, dst_root, manifest[i].rel);
-            char dir[1024];
-            SDL_strlcpy(dir, d, sizeof dir);
-            char *slash = SDL_strrchr(dir, '/');
-            if (slash) {
-                *slash = 0;
-                make_dirs(dir);
-            }
-            if (!SDL_CopyFile(p, d)) {
-                say("Could not copy the game's files", SDL_GetError());
-                return 0;
-            }
-        }
-    }
-    char mark[1024];
-    path(mark, sizeof mark, dst_root, ".disc-checked");
-    write_text(mark, version);
-    set_progress(1);
-    return 1;
-}
-
 static SDL_EnumerationResult remove_entry(void *ud, const char *dir, const char *name);
 
 static void remove_tree(const char *p)
 {
+    if (is_link(p)) {
+        SDL_RemovePath(p);
+        return;
+    }
     SDL_EnumerateDirectory(p, remove_entry, NULL);
     SDL_RemovePath(p);
 }
@@ -327,11 +298,118 @@ static SDL_EnumerationResult remove_entry(void *ud, const char *dir, const char 
     char p[1024];
     SDL_PathInfo i;
     SDL_snprintf(p, sizeof p, "%s%s", dir, name);   /* (dir ends in a separator) */
-    if (SDL_GetPathInfo(p, &i) && i.type == SDL_PATHTYPE_DIRECTORY)
+    if (!is_link(p) && SDL_GetPathInfo(p, &i) && i.type == SDL_PATHTYPE_DIRECTORY)
         remove_tree(p);
     else
         SDL_RemovePath(p);
     return SDL_ENUM_CONTINUE;
+}
+
+/* The game's files never go straight into game/: they are put in game.setup-new and checked there, and only a complete copy
+   takes game/'s place. Whatever stops setup, the copy that was there is still there. */
+static void tidy_copies(void)
+{
+    char game[1024], fresh[1024], old[1024];
+    path(game, sizeof game, user, "game");
+    path(fresh, sizeof fresh, user, "game.setup-new");
+    path(old, sizeof old, user, "game.setup-old");
+    if (!exists(game) && !is_link(game) && (exists(old) || is_link(old)))
+        SDL_RenamePath(old, game);              /* (stopped between take_place's two renames) */
+    remove_tree(fresh);
+    remove_tree(old);
+}
+
+/* 1 when what the player chose is inside the folder setup replaces: p, every link resolved */
+static int in_game_folder(const char *p)
+{
+    char game[1024], own[1024];
+    path(game, sizeof game, user, "game");
+    if (is_link(game))
+        return 0;                               /* (the link alone is replaced) */
+    real_path(own, sizeof own, game);
+    size_t n = SDL_strlen(own);
+    return !SDL_strncmp(p, own, n) && p[n] == '/';
+}
+
+static int take_place(void)
+{
+    char game[1024], fresh[1024], old[1024];
+    path(game, sizeof game, user, "game");
+    path(fresh, sizeof fresh, user, "game.setup-new");
+    path(old, sizeof old, user, "game.setup-old");
+    if ((exists(game) || is_link(game)) && !SDL_RenamePath(game, old)) {
+        say("Could not replace the earlier copy of the game", SDL_GetError());
+        return 0;
+    }
+    if (!SDL_RenamePath(fresh, game)) {
+        say("Could not put the game's files in place", SDL_GetError());
+        SDL_RenamePath(old, game);
+        return 0;
+    }
+    remove_tree(old);
+    return 1;
+}
+
+/* checks the disc's files in from against the list. to NULL: they stay there; else each is copied into to, and the copy
+   is what is checked. */
+static int check_files(const char *from, const char *to)
+{
+    if (!load_manifest()) {
+        say("The download is incomplete", "its list of the game's files is missing");
+        return 0;
+    }
+    for (int i = 0; i < nmanifest; i++) {
+        char p[1024], d[1024], hex[65], m[512];
+        set_progress((double)i / nmanifest);
+        say("Checking your copy of Wreckless", manifest[i].rel);
+        if (!resolve_ci(from, manifest[i].rel, p, sizeof p)) {
+            SDL_snprintf(m, sizeof m, "%s is missing: this needs the US Xbox disc of Wreckless", manifest[i].rel);
+            say("This isn't the US disc of Wreckless", m);
+            return 0;
+        }
+        if (to) {
+            path(d, sizeof d, to, manifest[i].rel);
+            char *slash = SDL_strrchr(d, '/');
+            *slash = 0;
+            make_dirs(d);
+            *slash = '/';
+            if (!SDL_CopyFile(p, d)) {
+                say("Could not copy the game's files", SDL_GetError());
+                return 0;
+            }
+            SDL_strlcpy(p, d, sizeof p);
+        }
+        if (!file_sha256(p, hex, NULL) || SDL_strcmp(hex, manifest[i].sha)) {
+            SDL_snprintf(m, sizeof m, "%s isn't the US disc's (another version, or damaged)", manifest[i].rel);
+            say("This isn't the US disc of Wreckless", m);
+            return 0;
+        }
+    }
+    char mark[1024];
+    path(mark, sizeof mark, to ? to : from, ".disc-checked");
+    write_text(mark, version);
+    set_progress(1);
+    return 1;
+}
+
+/* a folder of the disc's files: checked, and copied into the user folder's game/ (used in place when it is game/) */
+static int check_and_copy(const char *from)
+{
+    char game[1024], fresh[1024], src[1024], own[1024];
+    path(game, sizeof game, user, "game");
+    path(fresh, sizeof fresh, user, "game.setup-new");
+    real_path(src, sizeof src, from);
+    real_path(own, sizeof own, game);
+    if (!SDL_strcmp(src, own))
+        return check_files(game, NULL);
+    if (in_game_folder(src)) {
+        say("Move that folder first", "it is inside the folder setup replaces with its own copy; put it anywhere else");
+        return 0;
+    }
+    if (check_files(src, fresh) && take_place())
+        return 1;
+    remove_tree(fresh);
+    return 0;
 }
 
 /* ------------------------------------------------------------------ a disc image */
@@ -417,9 +495,16 @@ static int xiso_walk(SDL_IOStream *io, Sint64 base, const Uint8 *tab, Uint32 len
     return 1;
 }
 
-/* the disc's files from the image into the user folder's game/ */
+/* the disc's files from the image into game.setup-new, checked there, then in game/'s place */
 static int extract_image(const char *image)
 {
+    char fresh[1024], in[1024];
+    path(fresh, sizeof fresh, user, "game.setup-new");
+    real_path(in, sizeof in, image);
+    if (in_game_folder(in)) {
+        say("Move the disc image first", "it is inside the folder setup replaces with its own copy; put it anywhere else");
+        return 0;
+    }
     SDL_IOStream *io = SDL_IOFromFile(image, "rb");
     if (!io) {
         say("Can't open that file", image);
@@ -441,23 +526,24 @@ static int extract_image(const char *image)
     Uint32 len = (Uint32)vd[24] | (Uint32)vd[25] << 8 | (Uint32)vd[26] << 16 | (Uint32)vd[27] << 24;
     Uint8 *tab = len ? SDL_malloc(len) : NULL;
     int ok = tab && SDL_SeekIO(io, base + (Sint64)root * XISO_SECTOR, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, tab, len) == len;
-    char game[1024];
-    path(game, sizeof game, user, "game");
     say("Reading your disc image", "only the game's files are copied out");
     xiso_total = xiso_done = 0;
     set_progress(0);
     if (ok) {
-        remove_tree(game);
-        make_dirs(game);
-        ok = xiso_walk(io, base, tab, len, 0, NULL, 0) && xiso_walk(io, base, tab, len, 0, game, 0);
+        make_dirs(fresh);
+        ok = xiso_walk(io, base, tab, len, 0, NULL, 0) && xiso_walk(io, base, tab, len, 0, fresh, 0);
     }
     SDL_free(tab);
     SDL_CloseIO(io);
     if (!ok) {
+        remove_tree(fresh);
         say("Could not read the disc image", "the file may be damaged, or the disk full");
         return 0;
     }
-    return 1;
+    if (check_files(fresh, NULL) && take_place())
+        return 1;
+    remove_tree(fresh);
+    return 0;
 }
 
 /* what the prebuilt runtime needs of the system, said before minutes of work */
@@ -592,7 +678,7 @@ static int build_game(void)
             const char *argv[] = {zig, "cc", "-target", TARGET, "-std=gnu11", "-O2", "-w", "-DNDEBUG", "-DNOMINMAX",
                                   "-DRECOMP_ENV_HAVE_ENHANCE_KEYS", "-DRECOMP_ENV_HAVE_GAME_KEYS",
                                   "-DWIN32_LEAN_AND_MEAN", "-DWR_HAVE_ENHANCE", "-DXBOXRECOMP_HAVE_OVERLAY=1",
-                                  "-DXBOXRECOMP_HAVE_VULKAN=1", "-D_GNU_SOURCE", "-include", force,
+                                  "-DXBOXRECOMP_HAVE_VULKAN=1", "-DRECOMP_PORTABLE_MATH=1", "-D_GNU_SOURCE", "-include", force,
                                   "-I", i_game, "-I", i_recomp, "-I", gen, "-I", i_ab, "-I", i_src, "-I", i_kern,
                                   "-I", i_plat, "-I", i_enh, "-c", src, "-o", objs[next], NULL};
             SDL_PropertiesID pr = SDL_CreateProperties();
@@ -720,13 +806,15 @@ static int setup_task(void *unused)
     path(game, sizeof game, user, "game");
     path(mark, sizeof mark, game, ".disc-checked");
     int ok = check_system();
+    if (ok)
+        tidy_copies();
     if (ok && source[0]) {
         SDL_PathInfo i;
         if (!SDL_GetPathInfo(source, &i)) {
             say("Can't find that", source);
             ok = 0;
         } else if (i.type == SDL_PATHTYPE_FILE) {
-            ok = extract_image(source) && check_and_copy(game);
+            ok = extract_image(source);
         } else if (find_game(source, dir, sizeof dir)) {
             ok = check_and_copy(dir);
         } else {
