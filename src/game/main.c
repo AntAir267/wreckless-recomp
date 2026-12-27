@@ -262,8 +262,8 @@ static int boot_and_run(void)
     xbox_path_init(s_game_dir, s_save_dir);
     xbox_kernel_bridge_init();
 
-    /* The GPU fence D3D waits on. sub_000FE8A0 reserves pushbuffer space
-     * and spins until the GPU has consumed enough of it (0x000FE912):
+    /* The GPU fence D3D waits on. D3D_BlockOnTime (sub_000FE870)
+     * spins until the GPU has consumed enough of it (0x000FE912):
      *
      *     mov edx, [edi+0x34]   ; -> what the GPU has consumed
      *     mov edi, [edi+0x30]   ;    what the title has submitted
@@ -277,7 +277,7 @@ static int boot_and_run(void)
     /* The vblank count: D3D's GetDisplayFieldStatus (sub_000FAF80) hands
      * back [device+0x245C], which the vblank interrupt moves
      * (sub_001013D0, [miniport+0x1F4] with the miniport at device+0x2268),
-     * and the game's frame wait (sub_000DC5E0, sp00nznet/wreckless) spins
+     * and the game's frame wait (App_PresentFrame, sub_000251C0) spins
      * until it has moved by two. The runtime stops bumping it once the
      * title moves it. */
     xbox_Nv2aFrameCounter(WR_D3D_DEVICE_PTR, 0x245Cu);
@@ -329,8 +329,8 @@ static void env_default(const char *name, const char *value)
 static void runtime_defaults(void)
 {
     /* DirectSound checks the AC'97 codec and then drives the APU itself;
-     * a failed probe skips the engine's whole init (sp00nznet/wreckless:
-     * sub_000E43E0 initialises everything behind DirectSoundCreate). */
+     * a failed probe skips the engine's whole init (sub_000E54F0
+     * initialises everything behind DirectSoundCreate; sp00nznet/wreckless). */
     env_default("RECOMP_AC97_READY", "1");
     /* D3D's vblank interrupt: its handler moves the field count the frame
      * wait reads and completes the vsync'd swaps. */

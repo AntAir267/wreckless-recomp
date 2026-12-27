@@ -13,6 +13,7 @@ add_executable(wreckless
     main.c
     options_row.c
     pc_page.c
+    main_quit.c
     picture.c
     settings.c
     skin.c

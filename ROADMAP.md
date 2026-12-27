@@ -45,7 +45,10 @@ build). NOTES.md keeps the record of each fix and why.
       since, not confirmed fixed).
 - [x] Saves: written to the HDD, found again after a restart, loaded;
       dates and times local (headless, runs save9 and load1).
-- [ ] Clean exit; no crash report on quit.
+- [x] Clean exit; no crash report on quit. QUIT GAME's second A ends the game, exit 0 within a
+      second, in a window (2026-10-29, NOTES.md "QUIT GAME didn't quit at first"); SIGTERM and
+      SIGINT leave no crash lines on AntBox 808a512d (tools/exit_test.sh, 2026-12-21). The window
+      path was not rerun on 808a512d.
 
 ## 2. Correctness sweep
 

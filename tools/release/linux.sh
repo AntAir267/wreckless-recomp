@@ -44,12 +44,14 @@ for a in audio/libxbox_dsound nv2a/libxbox_nv2a kernel/libxbox_kernel video/libx
     cp "$D/xboxrecomp/src/$a.a" "$B/lib/"
 done
 cp "$D/xboxrecomp/third_party/musl-math/librecomp_musl_math.a" "$B/lib/"
-# The player's compile of the translation must have the switches this build gave it (launcher.c's list).
-FLAGS=$(grep -rhs -A8 'recomp/gen/recomp_0000.c.o:' "$D/build.ninja" | grep -m1 'DEFINES =' || grep -hs '^C_DEFINES' "$D/src/game/CMakeFiles/wreckless.dir/flags.make" || true)
-[ -n "$FLAGS" ] || { echo "the build's switches for the translated code were not found"; exit 1; }
-for d in $(grep -oE -- '-D[A-Za-z_0-9]+(=[^ ]*)?' <<< "$FLAGS" | sort -u); do
-    grep -qF "\"$d\"" launcher/launcher.c || { echo "launcher.c does not compile the translation with $d"; exit 1; }
-done
+# The player's compile of the translation must have the settings this build gave it, every one (same_flags.py, AntTools').
+FLAGS=$(python3 - <<'PY'
+import re
+s = open('launcher/launcher.c').read(); b = s[s.index('const char *argv[] = {zig, "cc"'):]; b = b[:b.index('"-I"')]
+print(' '.join('xr_log.h' if w == 'force' else w.strip('"') for w in re.findall(r'"[^"]*"|\bforce\b', b) if w != '"cc"').replace('-target ', ''))
+PY
+)
+python3 -I tools/release/same_flags.py ninja "$D/build.ninja" src/game/recomp/gen "=$FLAGS" "$RT/src/platform/xr_log.h" || exit 1
 strip --strip-debug "$B"/lib/*.o "$B"/lib/*.a
 echo "== what the download carries from the container"
 podman run --rm -v "$B:/out" "$IMAGE" bash -c '

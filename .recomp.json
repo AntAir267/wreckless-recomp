@@ -14,7 +14,7 @@
   ],
   "toolchain": "Antbox",
   "approach": "The game's x86 code recompiled to C; native kernel replacement; graphics, sound and USB chips still simulated, drawn with Vulkan",
-  "notes": "Early alpha, not played to the end. Played by hand: missions A-1, A-2 and B-1, on an NVIDIA RTX 4070 and an AMD Radeon integrated GPU. Checked by script on every toolkit update (title, attract demo, menus, driving in A-1), and on a Steam Deck. Not tested yet: the rest of the game, two-player modes, Intel graphics, the Deck played by hand. Adds widescreen, higher resolution and a settings page in the game's own OPTIONS screen; any controller works, plugged in at any time. Linux only. Built on AntBox 3b5e7ab; the v0.1.1-alpha AppImage uses AntBox from 2026-12-12. Needs your own copy of the game.",
+  "notes": "Early alpha, not played to the end. Played by hand: missions A-1, A-2 and B-1, on an NVIDIA RTX 4070 and an AMD Radeon integrated GPU. Checked by script on every toolkit update (title, attract demo, menus, driving in A-1), and on a Steam Deck. Not tested yet: the rest of the game, two-player modes, Intel graphics, the Deck played by hand. Adds widescreen, higher resolution and a settings page in the game's own OPTIONS screen, and Quit in the main menu; any controller works, plugged in at any time. Linux only. Built on AntBox 6fbbf84. Needs your own copy of the game.",
   "maintainers": [
     {
       "name": "AntAir267",
@@ -27,5 +27,5 @@
       "url": "https://github.com/AntAir267/antbox"
     }
   ],
-  "version": "0.1.1-alpha"
+  "version": "0.2.0-alpha"
 }

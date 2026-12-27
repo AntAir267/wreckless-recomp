@@ -11,6 +11,7 @@
 #include "../options_row.h"
 #include "../settings.h"
 #include "../pc_page.h"
+#include "../main_quit.h"
 #include "../widescreen.h"
 
 /* D3D's gamma ramp writer (thiscall 0x000FF634 on the miniport, the ramp
@@ -96,9 +97,9 @@ void sub_0012EE6B(void)
     sub_0012EE6B_gen();
 }
 
-/* The kind of frame, for the menus' own brightness (picture.c): the menu
- * loop (sub_000DF100, every frame of the front end) and the mission loop
- * (sub_000DB330, missions, the attract demo, replays and cutscenes) never
+/* The kind of frame, for the menus' own brightness (picture.c): the front
+ * end's frame (sub_000DF100) and the 3D scene's model draw
+ * (sub_000DB330, once a model: missions, the attract demo, replays and cutscenes) never
  * run in the same stretch [verified: gdb samples of the game thread in a
  * menu and in mission A-1, 2026-10-26]. */
 extern void sub_000DF100_gen(void);
@@ -119,15 +120,17 @@ void sub_000DB330(void)
 /* A screen layout's relocation (cdecl 0x000A68A0, the layout block first;
  * its one caller is the screen loader sub_000A7CB0, which keeps what it
  * returns, the block). For OPTIONS a copy with the PC SETTINGS row is
- * relocated instead (options_row.c). */
+ * relocated instead (options_row.c), and for the main menu a copy with
+ * QUIT (main_quit.c). */
 extern void sub_000A68A0_gen(void);
 void sub_000A68A0(void)
 {
-    if (wr_pc_setting_row()) {
-        uint32_t copy = wr_options_row_patch(MEM32(g_esp + 4));
-        if (copy)
-            MEM32(g_esp + 4) = copy;
-    }
+    uint32_t L = MEM32(g_esp + 4), copy = wr_pc_setting_row() ? wr_options_row_patch(L) : 0;
+
+    if (!copy)
+        copy = wr_main_quit_patch(L);
+    if (copy)
+        MEM32(g_esp + 4) = copy;
     sub_000A68A0_gen();
 }
 
@@ -211,6 +214,7 @@ void sub_000DE940(void)
         wr_pc_page_input(fe, MEM32(0x001CD50Cu));
         MEM32(0x001CD50Cu) = 0;
     }
+    wr_main_quit_input(fe);             /* QUIT in the main menu (state 2) */
     g_ecx = fe;
     sub_000DE940_gen();
     if (page)

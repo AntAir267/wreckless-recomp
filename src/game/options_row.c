@@ -94,7 +94,7 @@ static void wr16(uint32_t a, uint16_t v) { memcpy(GP(a), &v, 2); }
 #define PG_Y0     WR_PG_Y0
 #define PG_DY     WR_PG_DY
 #define PG_VX     WR_PG_VX
-#define PG_EXIT_Y 342
+#define PG_EXIT_Y 332
 #define PG_LABEL  0xFF40E070u         /* the labels' green */
 #define PG_VALUE  0xFFFFD030u         /* the values' yellow, as ON and OFF */
 #define PG_STYLE  0x0080              /* the texts' font: see the texts below */
@@ -534,7 +534,7 @@ uint32_t wr_options_row_patch(uint32_t L)
         if (i < WR_E_PC_MORE && k % 4 >= 2) {             /* an arrow: the volumes' */
             memcpy(GP(def), GP(D + elems + 32 * (E_ARROW_L + (k % 4 - 2))), 32);
             wr32(def + 8, (rd32(def + 8) & 0xFFFF)
-                 | (uint32_t)(PG_VX + (k % 4 == 2 ? -20 : 110) + AWAY) << 16);
+                 | (uint32_t)(PG_VX + (k % 4 == 2 ? -20 : WR_PG_ARROW) + AWAY) << 16);
             wr32(def + 12, y);
             wr16(def + 0x1E, (uint16_t)WR_E_PC_VALUE(row));
         } else if (i == WR_E_PC_EXIT) {                   /* EXIT: OPTIONS' own */
@@ -585,4 +585,9 @@ uint32_t wr_options_row_patch(uint32_t L)
 uint8_t *wr_dxt_to_rgba(const uint8_t *src, int w, int h, int dxt)
 {
     return (uint8_t *)(dxt == 1 ? dxt1_decode(src, w, h) : dxt5_decode(src, w, h));
+}
+
+void wr_dxt5_put(const uint8_t *rgba, int w, int h, uint8_t *tex, int x, int y)
+{
+    dxt5_encode((const px *)rgba, w, h, tex, x / 4, y / 4);
 }

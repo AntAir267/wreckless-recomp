@@ -674,8 +674,10 @@ static int build_game(void)
             char src[1024];
             path(src, sizeof src, gen, parts[next]);
             SDL_snprintf(objs[next], sizeof objs[0], "%s/%.*s.o", obj, (int)(SDL_strlen(parts[next]) - 2), parts[next]);
-            /* (the flags the check runs on: CMakeLists.txt's, for the generated code) */
+            /* (the flags the check runs on: CMakeLists.txt's, for the generated code; linux.sh compares the two. The guest's
+               signed arithmetic wraps, its floats are rounded at every step, and clang's byte and word load fix-up is wrong) */
             const char *argv[] = {zig, "cc", "-target", TARGET, "-std=gnu11", "-O2", "-w", "-DNDEBUG", "-DNOMINMAX",
+                                  "-fwrapv", "-ffp-contract=off", "-fno-math-errno", "-mllvm", "--fixup-byte-word-insts=false",
                                   "-DRECOMP_ENV_HAVE_ENHANCE_KEYS", "-DRECOMP_ENV_HAVE_GAME_KEYS",
                                   "-DWIN32_LEAN_AND_MEAN", "-DWR_HAVE_ENHANCE", "-DXBOXRECOMP_HAVE_OVERLAY=1",
                                   "-DXBOXRECOMP_HAVE_VULKAN=1", "-DRECOMP_PORTABLE_MATH=1", "-D_GNU_SOURCE", "-include", force,
@@ -867,6 +869,11 @@ static void launch_game(int argc, char **argv)
     char ld[1024];
     path(ld, sizeof ld, user, "bin/lib");
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "LD_LIBRARY_PATH", ld, true);
+    /* (the AppImage's own: the game would take them to mean that it is the AppImage, and start this program again when it
+       restarts itself, or keep its settings in a folder "data" beside the download) */
+    static const char *const ours[] = {"APPIMAGE", "APPDIR", "ARGV0", "OWD"};
+    for (size_t i = 0; i < SDL_arraysize(ours); i++)
+        SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), ours[i]);
     SDL_PropertiesID pr = SDL_CreateProperties();
     SDL_SetPointerProperty(pr, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
     SDL_SetBooleanProperty(pr, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);

@@ -27,3 +27,5 @@ __pycache__/
 # The release's tools (tools/release/linux.sh says what goes here)
 /third_party
 
+/relbin/
+/relbin2/

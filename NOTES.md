@@ -77,7 +77,7 @@ the older toolkit (v0.13), on Windows:
   path at all; it comes back only for a JP build (the disc has the movie).
 - JP reached attract mode (replay10.dat, mapA01/st_demo.*), its pushbuffers
   decoded cleanly, but nothing executed them (no NV2A executor on that
-  toolkit) and DirectSound was the gate: `sub_000E43E0` initialises the
+  toolkit) and DirectSound was the gate: `sub_000E43E0` (the JP address; US `sub_000E54F0`) initialises the
   whole engine behind DirectSoundCreate, which failed without the AC'97
   ready bit, and with it hung on the DSP doorbell (3 written to
   [ebx+0x810], waits for 0). The takedawn runtime has both: AC97_READY and
@@ -343,7 +343,7 @@ one run.
    executor went to ~9 ms a frame [verified: run swm1].
 2. Then the mission ran at 60 with its clock at double speed (28 game
    seconds in 14 of wall time [verified: dump times against the HUD
-   clock]). The game's frame wait (sub_000DC5E0) spins until the vblank
+   clock]). The game's frame wait (App_PresentFrame, sub_000251C0) spins until the vblank
    count, device+0x245C (the miniport's +0x1F4), has moved by two: 30 fps
    on the console, the logic stepped for 30. The D3D vblank handler moves
    it once a vblank, and the runtime's frame counter (registered in
@@ -762,7 +762,7 @@ hooks in recomp_hooks.c, toolkit nv2a_hud_squeeze).
   anamorphic as Xbox widescreen was; Hor+ (the same height of view). No
   pop-in at the sides seen in runs wide3-wide8.
 - The window: nv2a_present_frame_aspect_fn says 16:9 for frames while the
-  mission loop runs (sub_000DB330, as picture.c's menu brightness) and the
+  3D scene is drawn (sub_000DB330, the model draw, as picture.c's menu brightness) and the
   configured 4:3 in the menus; the window opens 16:9 with the setting on.
 - The HUD: drawn into the 640x480 frame by one vertex program, hash
   0F208BAB, positions a fraction of the screen's width, a handful of draws
@@ -789,7 +789,7 @@ hooks in recomp_hooks.c, toolkit nv2a_hud_squeeze).
 
 Play report: "we should still slightly bump up brightness of main menus". The menus
 alone now get a curve (gamma 0.7, picture.c), switched by hooks on the menu
-loop sub_000DF100 and the mission loop sub_000DB330, which never run in the
+loop sub_000DF100 and the 3D model draw sub_000DB330, which never run in the
 same stretch [verified: gdb samples]. Setting "Brighter menus"
 (game.menu_brightness, on by default). Main menu 21/82/115 and car select
 30/82/110, against 12/50/82 before; mission frames unchanged [verified: run
@@ -882,3 +882,61 @@ code (md5 of recomp_0003.c matched). chk_mis 33.37 ms mean / 33.35 p99 after 40 
 dropping: two blits, 4096x16 format 0x1, 0x00C32000 to 0x00C42000 and to 0x00C52000 [verified:
 the run log; what they feed and whether any picture changed is not looked at]. The generated code for it is kept in src/game/recomp/gen-f99e016.
 On pinning: rebuild, and hide XS_ONLINE_MODE and XS_ONLINE_REACTIONS (single-player).
+
+
+
+## PC SETTINGS on AntBox's shared rows (2026-12-23, merged 2026-12-24)
+pc_page.c reads what is offered, the value words, the steps and the restart note from AntBox's
+xbox_settings_rows.h (its branch menurows, c42e5dc6), which the overlay's own rows read too; only the short labels
+are ours. New row: Frame pacing (offered only with a window). Resolution reads as a size (AntBox 0a0208f1;
+"Match screen", when it comes, shows as SCREEN SIZE); values at x 345, arrows 130 wide, clear of "1920x1440" [verified:
+run 20261223-071727-427, windowed PASS]. 9 places, 21 px apart; a longer list scrolls through
+them with "n/of" above [not seen yet: the list is 9]. A row held by a RECOMP_* variable is grey [not seen yet].
+Check: tools/menu_check.sh: 3 starts in work/save-menu, every row changed, the values the game uses compared after
+each restart; WINDOW=1 adds Frame pacing, the overlay and QUIT GAME. PASS headless
+(20261223-024954-178) and windowed (20261223-030224-795, final spacing), smoke PASS, all on an AMD laptop [verified].
+run.sh now ends a run with SIGTERM and, after 20 s, writes the stacks and kills it (exit 137, a FAIL).
+Merged 2026-12-24 on antbox-20261223 (bd5fa0cd). One build (sha256 c0ed345b..., b974270) through everything: NVIDIA smoke, mission, look 0.0, page in a window; AMD smoke, page in a window; Deck pacing 2038 frames,
+33.48 ms mean, p99 33.36, 5 late, longest 267 [verified: 20261224-033207-996, -032616-622, -032702-352]. The page
+opens on a fresh save folder with the same defaults as before.
+KNOWN: leaving the page saves settings.toml with fsync on the game's thread (xbox_SettingsFlush), so a slow disk
+freezes the picture until it is written. On the Deck's SD card (95% full): 1 of 9 starts, at the B press, 11 s; with
+the card kept busy 16.7 s, and none with the files in memory [verified: -032702-352 menu3, 20261224-034331-668]. The
+builds before this one save the same way. AntBox's fix (4eabf27e, a writer thread,
+the ways out wait for it) tested with tools/save_stall.py: with the file's fsync held 6 s, this build's longest frame
+is 6000 ms, the fixed one's 34, on leaving the page and on QUIT GAME, every change kept; on the Deck with the card
+busy 34 ms in 5 of 5 against 4500 ms in 1 of 5 [verified: 20261224-041226-969, -041204-039]. In since the pin
+5687c9bb (2026-12-26). Not the save: a first start on an empty save folder with the card busy stood still for 26-28 s in start-up,
+once with each build; repeated with 120 s to run (--first), 3 times with each build, the picture always came back
+(worst 10.1 s and 8.8 s, no [HANG]) [verified: 20261224-042601-234]: the slow card. Which write it waits for: [guess]
+the game's copy into its Cache folder.
+V-sync has no row: the Vulkan presenter does not read RECOMP_PRESENT_VSYNC. No frame-limit
+row: the game is stepped for 30.
+
+Native renderer, picked on the page (tools/native_check.sh, 2026-12-23, AntBox 94ea929a / 0a0208f1): A-1's drive on an RTX 4070 with --vk-validate (0 VUIDs; the layer proven on in run 20261223-075257-230) and on an AMD laptop (33.46 ms,
+Standard 33.58): no crash, hang or lost device, nothing wrong in the picture by eye; menus as Standard [verified:
+20261223-070828-193, 20261223-070847-886]. Not tried: windowed, other resolutions, other missions.
+
+## QUIT in the main menu (2026-12-24)
+
+`src/game/main_quit.c`: a seventh entry, last, under EXIT (which goes back to the title screen). A turns its small
+label from LEAVE GAME to PRESS A AGAIN; a second A ends the game as QUIT GAME on the PC SETTINGS page does
+(`wr_quit_game`, pc_page.c); B or moving off it takes the question back. The page keeps its own.
+- The menu is data: `mainmenuUS.xpr`'s layout, patched as it is relocated (sub_000A68A0), as OPTIONS' is. The entries
+  stand 43 lines apart, not 50, on the same slant. The cursor follows each element's own up and down steps, so QUIT
+  needs no code to be reached; its item, 6, is taken before the front end's state 2 sees A
+  [verified: decompile, layout dump].
+- The words are drawn when the menu loads, from the player's own sheet (`scr_moji.tga`), into its empty lowest rows.
+- Check: `tools/main_quit_check.sh` in a window.
+
+## Setup and the player's own files (2026-12-24)
+
+v0.1.0-alpha's setup could destroy the player's own copy of the game when the user folder's game/, or a folder in it, is
+a link to it (found by AntTools): a disc image cleared game/ through the link, and choosing the linked folder itself
+copied each file onto itself, leaving 0 bytes. It also cleared the old copy before the new one was checked.
+Now (launcher.c): the files go into game.setup-new and are checked there; game/ is renamed to game.setup-old, the new
+copy takes its name, and the old one is removed. Links are removed, never followed; the linked folder itself is used in
+place; a source inside game/ is refused; a setup stopped between the renames is put back at the next one.
+Check: tools/release/setup_links_test.py (made-up files, 22 cases) [verified: run, 2026-12-24]; linux.sh runs it on every
+launcher it builds.
+

@@ -10,7 +10,7 @@
  * end's frame (sub_000DE940) takes the menu event before anything of the
  * screen sees it while the page is open (wr_pc_page_input, recomp_hooks.c):
  * up and down move between the rows, left and right (or A) change a
- * setting through the toolkit (xbox_SettingSet: live where it can be,
+ * setting through the toolkit (xbox_SettingRowStep: live where it can be,
  * remembered for settings.toml), A on MORE SETTINGS opens the overlay, on
  * QUIT GAME asks once more and then quits, on EXIT (or B anywhere) goes back
  * to OPTIONS with the cursor on PC SETTINGS. The screen's own cursor
@@ -39,6 +39,7 @@
 
 #if defined(XBOXRECOMP_HAVE_OVERLAY)
 #include "xbox_settings.h"
+#include "xbox_settings_rows.h"
 #endif
 
 void recomp_quit_request(const char *why);
@@ -108,10 +109,19 @@ static void move_x(uint32_t fe, int first, int last, float dx)
         MEMF(elem(fe, i) + 0xC) = MEMF(elem(fe, i) + 0xC) + dx;
 }
 
-static int s_open, s_row, s_quit_armed;
+/* s_row counts the list: the settings offered (0 to s_n - 1), then MORE
+ * SETTINGS, QUIT GAME and EXIT. s_top is the setting in the first place. */
+static int s_open, s_row, s_quit_armed, s_n, s_top;
 static uint32_t s_screen, s_frames;
 static char s_shown[WR_E_COUNT][48];    /* the words of each text place */
 static int s_restart[WR_PC_SETTINGS];   /* the row's change waits for a restart */
+static int s_held[WR_PC_SETTINGS];      /* a RECOMP_* variable holds it */
+
+/* The place (element row) a list row is shown at. */
+static int place_of(int r)
+{
+    return r < s_n ? r - s_top : WR_PC_ROW_MORE + (r - s_n);
+}
 
 static void text(uint32_t fe, int i, const char *s)
 {
@@ -158,69 +168,76 @@ static void draw_text(float x, float y, uint32_t colour, const char *s)
 
 #if defined(XBOXRECOMP_HAVE_OVERLAY)
 
-static const struct { const char *label; int id; } k_rows[WR_PC_SETTINGS] = {
-    { "WIDESCREEN",     XS_TITLE_0 + 2 },       /* settings.c's k_title order */
-    { "RESOLUTION",     XS_GRAPHICS_RENDER_SCALE },
-    { "TEXTURE FILTER", XS_GRAPHICS_ANISO },
-    { "ANTI-ALIASING",  XS_GRAPHICS_AA },
-    { "RENDERER",       XS_GRAPHICS_RENDERER },     /* standard, native: the next start */
-    { "BRIGHTER MENUS", XS_TITLE_0 },
-    { "TV PICTURE",     XS_TITLE_0 + 1 },
-    { "FULLSCREEN",     XS_DISPLAY_FULLSCREEN },
+/* The settings of the page, in order. The words, the steps, what this
+ * computer offers and what waits for a restart are the toolkit's
+ * (xbox_settings_rows.h, which the overlay's rows read too); the labels are
+ * our own, short enough for this font. `values`: short words for values too
+ * long for the space between the arrows. A row the toolkit does not offer
+ * here is left out, so a setting added below shows only where it works. */
+static const char *const k_pacing[] = { "AUTO", "LOW LAG", "SMOOTH", NULL };
+static const struct { const char *label; int id; const char *const *values; } k_rows[] = {
+    { "WIDESCREEN",     XS_TITLE_0 + 2, NULL },       /* settings.c's k_title order */
+    { "RESOLUTION",     XS_GRAPHICS_RENDER_SCALE, NULL },
+    { "TEXTURE FILTER", XS_GRAPHICS_ANISO, NULL },
+    { "ANTI-ALIASING",  XS_GRAPHICS_AA, NULL },
+    { "RENDERER",       XS_GRAPHICS_RENDERER, NULL },
+    { "FRAME PACING",   XS_DISPLAY_FRAME_PACING, k_pacing },
+    { "BRIGHTER MENUS", XS_TITLE_0, NULL },
+    { "TV PICTURE",     XS_TITLE_0 + 1, NULL },
+    { "FULLSCREEN",     XS_DISPLAY_FULLSCREEN, NULL },
 };
+#define N_ROWS ((int)(sizeof k_rows / sizeof k_rows[0]))
 
-static void row_texts(uint32_t fe, int r)
+static int s_list[sizeof k_rows / sizeof k_rows[0]];    /* the offered ones' k_rows index */
+
+static int list_build(void)
 {
-    const xs_setting *s = xbox_SettingGet((xs_id)k_rows[r].id);
-    char label[48], value[32];
-    int v;
-
-    if (!s)
-        return;
-    v = (int)(s->value + 0.5);
-    if (s->type == XS_BOOL)
-        snprintf(value, sizeof value, "%s", v ? "ON" : "OFF");
-    else if (s->type == XS_CHOICE && s->choices) {
-        int n = 0, k;
-        while (s->choices[n])
-            n++;
-        snprintf(value, sizeof value, "%s", v >= 0 && v < n ? s->choices[v] : "?");
-        for (k = 0; value[k]; k++)
-            if (value[k] >= 'a' && value[k] <= 'z')
-                value[k] = (char)(value[k] - 'a' + 'A');
-    } else
-        snprintf(value, sizeof value, "%dX", v);
-    snprintf(label, sizeof label, "%s", k_rows[r].label);
-    text(fe, WR_E_PC_LABEL(r), label);
-    text(fe, WR_E_PC_VALUE(r), value);
-    /* A setting read at start: what it is now shows after a restart, said
-     * past the value's right arrow. */
-    s_restart[r] = (s->flags & XS_RESTART) && s->value != s->launch;
+    int i, n = 0;
+    for (i = 0; i < N_ROWS; i++)
+        if (xbox_SettingRowOffered((xs_id)k_rows[i].id))
+            s_list[n++] = i;
+    return n;
 }
 
-static void change(int r, int dir, int wrap)
+/* Setting r of the list into the place it is shown at. */
+static void row_texts(uint32_t fe, int r)
 {
-    const xs_setting *s = xbox_SettingGet((xs_id)k_rows[r].id);
-    double v, lo = 0, hi = 1;
+    int k = s_list[r], place = r - s_top, v;
+    xs_id id = (xs_id)k_rows[k].id;
+    char value[32], *c;
 
-    if (!s || s->locked)
+    if (place < 0 || place >= WR_PC_SETTINGS)
         return;
-    if (s->type == XS_CHOICE && s->choices) {
-        int n = 0;
-        while (s->choices[n])
-            n++;
-        hi = n - 1;
-    } else if (s->type == XS_INT) {
-        lo = s->min;
-        hi = s->max;
-    }
-    v = (double)(int)(s->value + 0.5) + dir;
-    if (v > hi)
-        v = wrap ? lo : hi;
-    if (v < lo)
-        v = wrap ? hi : lo;
-    if (v != s->value)
-        xbox_SettingSet((xs_id)k_rows[r].id, v);
+    v = (int)(xbox_SettingValue(id) + 0.5);
+    if (k_rows[k].values && v >= 0 && v < 3)
+        snprintf(value, sizeof value, "%s", k_rows[k].values[v]);
+    else
+        xbox_SettingRowValue(id, value, sizeof value);
+    if (id == XS_GRAPHICS_RENDER_SCALE && !strncmp(value, "Match", 5))
+        snprintf(value, sizeof value, "SCREEN SIZE");   /* "Match screen (1280x800)" is too long here */
+    for (c = value; *c; c++)            /* the page is in capitals, but for the x of 1920x1440 */
+        if (*c >= 'a' && *c <= 'z' && !(*c == 'x' && c > value && c[-1] <= '9' && c[1] >= '0' && c[1] <= '9'))
+            *c = (char)(*c - 'a' + 'A');
+    text(fe, WR_E_PC_LABEL(place), k_rows[k].label);
+    text(fe, WR_E_PC_VALUE(place), value);
+    s_restart[place] = xbox_SettingRowPending(id);
+    s_held[place] = xbox_SettingRowInactive(id);
+}
+
+/* The log's line for a row, what tools/menu_check.sh reads. */
+static void row_log(int r, const char *what)
+{
+    xs_id id = (xs_id)k_rows[s_list[r]].id;
+    fprintf(stderr, "[PC SETTINGS] %s %s = %g%s%s\n", what, k_rows[s_list[r]].label, xbox_SettingValue(id),
+            xbox_SettingRowPending(id) ? " (next start)" : "", xbox_SettingRowInactive(id) ? " (held)" : "");
+}
+
+static int change(int r, int dir, int wrap)
+{
+    if (!xbox_SettingRowStep((xs_id)k_rows[s_list[r]].id, dir, wrap))
+        return 0;
+    row_log(r, "set");
+    return 1;
 }
 
 static void flush(void)
@@ -230,8 +247,10 @@ static void flush(void)
 
 #else
 
+static int list_build(void) { return 0; }
+static void row_log(int r, const char *what) { (void)r; (void)what; }
 static void row_texts(uint32_t fe, int r) { (void)fe; (void)r; }
-static void change(int r, int dir, int wrap) { (void)r; (void)dir; (void)wrap; }
+static int change(int r, int dir, int wrap) { (void)r; (void)dir; (void)wrap; return 0; }
 static void flush(void) {}
 
 #endif
@@ -241,11 +260,11 @@ static void flush(void) {}
  * being Android's, so the window's own close event follows: pads stopped,
  * the window and audio closed, exit(0) [verified: recomp_restart.c's
  * recomp_quit_request; fb_present_sdl.c's one recomp_quit_set_hook]. */
-static void quit_game(void)
+void wr_quit_game(const char *why)
 {
     SDL_Event q;
 
-    recomp_quit_request("OPTIONS > PC SETTINGS > QUIT GAME");
+    recomp_quit_request(why);
     memset(&q, 0, sizeof q);
     q.type = SDL_QUIT;
     SDL_PushEvent(&q);
@@ -256,14 +275,33 @@ static void quit_text(uint32_t fe)
     text(fe, WR_E_PC_QUIT, s_quit_armed ? "QUIT GAME? PRESS A AGAIN" : "QUIT GAME");
 }
 
+static void rows_texts(uint32_t fe)
+{
+    int r;
+    for (r = 0; r < s_n; r++)
+        row_texts(fe, r);
+}
+
 static void select_row(uint32_t fe, int r)
 {
+    int top = s_top;
+
     s_row = r;
-    if (s_quit_armed && r != WR_PC_ROW_QUIT) {
+    if (r < s_n) {                      /* scrolled only as far as it takes */
+        if (r < top)
+            top = r;
+        if (r >= top + WR_PC_SETTINGS)
+            top = r - WR_PC_SETTINGS + 1;
+    }
+    if (top != s_top) {
+        s_top = top;
+        rows_texts(fe);
+    }
+    if (s_quit_armed && place_of(r) != WR_PC_ROW_QUIT) {
         s_quit_armed = 0;
         quit_text(fe);
     }
-    wr_cursor_select(fe, WR_PC_ITEM(r));
+    wr_cursor_select(fe, WR_PC_ITEM(place_of(r)));
 }
 
 int wr_pc_page_open(uint32_t fe)
@@ -287,8 +325,11 @@ int wr_pc_page_open(uint32_t fe)
     }
     set_text(elem(fe, WR_E_PC_MORE), "");
     set_text(elem(fe, WR_E_PC_QUIT), "");
-    for (r = 0; r < WR_PC_SETTINGS; r++)
-        row_texts(fe, r);
+    s_n = list_build();
+    s_top = 0;
+    rows_texts(fe);
+    for (r = 0; r < s_n; r++)
+        row_log(r, "open");
     text(fe, WR_E_PC_MORE, "MORE SETTINGS");
     quit_text(fe);
     select_row(fe, 0);
@@ -333,15 +374,24 @@ void wr_pc_page_draw(void)
     pulse = 0.75f + 0.25f * (float)((s_frames / 2) % 16) / 15.0f;
     for (r = 0; r < WR_PC_ROWS - 1; r++) {
         float y = (float)(PG_Y0 + PG_DY * r) + 4.0f;
-        int sel = r == s_row;
+        int sel = r == place_of(s_row);
         uint32_t green = sel ? 0xFF80FFA0u : 0xFF40D068u;
         if (r < WR_PC_SETTINGS) {
             uint32_t v = (uint32_t)(255.0f * (sel ? pulse : 0.8f));
+            if (r >= s_n)
+                continue;
             draw_text(PG_LX, y, green, s_shown[WR_E_PC_LABEL(r)]);
-            draw_text(PG_VX, y, 0xFF000000u | v << 16 | (uint32_t)(v * 0.85f) << 8 | (uint32_t)(v * 0.2f),
+            draw_text(PG_VX, y, s_held[r] ? 0xFF909090u     /* grey: held from outside the game */
+                                : 0xFF000000u | v << 16 | (uint32_t)(v * 0.85f) << 8 | (uint32_t)(v * 0.2f),
                       s_shown[WR_E_PC_VALUE(r)]);
             if (s_restart[r])
-                draw_text(PG_VX + 135, y, 0xFFB0B0B0u, "NEXT START");
+                draw_text(PG_VX + WR_PG_ARROW + 22, y, 0xFFB0B0B0u, "NEXT START");
+            /* More of the list than there are places: where this is in it. */
+            if (s_n > WR_PC_SETTINGS && r == 0) {
+                char at[16];
+                snprintf(at, sizeof at, "%d/%d", (s_row < s_n ? s_row : s_n - 1) + 1, s_n);
+                draw_text(PG_LX, y - PG_DY, 0xFFB0B0B0u, at);
+            }
         } else {
             int i = r == WR_PC_ROW_MORE ? WR_E_PC_MORE : WR_E_PC_QUIT;
             uint32_t v = (uint32_t)(255.0f * pulse);
@@ -353,7 +403,7 @@ void wr_pc_page_draw(void)
 
 void wr_pc_page_input(uint32_t fe, uint32_t ev)
 {
-    int r = s_row;
+    int r = s_row, last = s_n + (WR_PC_ROWS - 1 - WR_PC_ROW_MORE), place = place_of(r);
 
     switch (ev) {
     case 0x0B:                          /* up */
@@ -363,36 +413,36 @@ void wr_pc_page_input(uint32_t fe, uint32_t ev)
         }
         break;
     case 0x0C:                          /* down */
-        if (r < WR_PC_ROWS - 1) {
+        if (r < last) {
             select_row(fe, r + 1);
             wr_menu_sound(3);
         }
         break;
     case 0x0D:                          /* left */
     case 0x0E:                          /* right */
-        if (r < WR_PC_SETTINGS) {
-            change(r, ev == 0x0E ? 1 : -1, 0);
+        if (r < s_n && change(r, ev == 0x0E ? 1 : -1, 0)) {
             row_texts(fe, r);
             wr_menu_sound(3);
         }
         break;
     case 1:                             /* A */
     case 2:
-        if (r < WR_PC_SETTINGS) {
-            change(r, 1, 1);
-            row_texts(fe, r);
-            wr_menu_sound(3);
-        } else if (r == WR_PC_ROW_MORE) {
+        if (r < s_n) {
+            if (change(r, 1, 1)) {
+                row_texts(fe, r);
+                wr_menu_sound(3);
+            }
+        } else if (place == WR_PC_ROW_MORE) {
             wr_menu_sound(1);
             wr_pc_setting_open();
-        } else if (r == WR_PC_ROW_QUIT) {
+        } else if (place == WR_PC_ROW_QUIT) {
             wr_menu_sound(1);
             if (!s_quit_armed) {
                 s_quit_armed = 1;
                 quit_text(fe);
             } else {
                 flush();
-                quit_game();
+                wr_quit_game("OPTIONS > PC SETTINGS > QUIT GAME");
             }
         } else {                        /* EXIT */
             wr_menu_sound(1);
@@ -409,11 +459,8 @@ void wr_pc_page_input(uint32_t fe, uint32_t ev)
 
 void wr_pc_page_frame(uint32_t fe)
 {
-    int r;
-
     if (!wr_pc_page_is_open(fe))
         return;
     /* The overlay (MORE SETTINGS) may have changed any of them. */
-    for (r = 0; r < WR_PC_SETTINGS; r++)
-        row_texts(fe, r);
+    rows_texts(fe);
 }

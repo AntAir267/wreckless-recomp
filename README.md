@@ -118,11 +118,12 @@ as one player (the game is single-player).
 The game's own OPTIONS screen has vibration, music, effects and engine
 volume, and a PC SETTINGS row under MUSIC TEST. It opens a page of the same
 screen, in the game's own lettering: widescreen, resolution, texture
-filtering, anti-aliasing, renderer, brighter menus, TV picture and fullscreen (left
+filtering, anti-aliasing, renderer, frame pacing, brighter menus, TV picture and fullscreen (left
 and right change them), MORE SETTINGS for everything else, QUIT GAME (A
 twice) and EXIT. MORE SETTINGS, Back + Start or F1 open the full settings
 menu, anywhere: a menu over the game in its own look, which pauses (Display, Graphics,
 Audio, Input, Power, Advanced).
+The main menu has a QUIT too, last in its list (A twice).
 A setting tagged RESTART takes effect at the next start. B or Esc closes it.
 RENDERER chooses the toolkit's new native renderer for the next start. STANDARD is the
 default: native is still being tried out and isn't finished.
@@ -160,16 +161,14 @@ instead (`RECOMP_RENDER_SCALE=1 bin/wreckless`).
 **Stage: early alpha.** Playable but not finished, and not played to the end.
 
 Toolkit: AntBox, public commit
-[`3b5e7ab`](https://github.com/AntAir267/antbox/commit/3b5e7ab3) (2026-12-10), the
-commit in `ANTBOX_PIN`. The v0.1.1-alpha AppImage on the Releases page was built with
-AntBox from two days later (2026-12-12).
+[`6fbbf84`](https://github.com/AntAir267/antbox/commit/6fbbf844) (2026-12-25), the
+commit in `ANTBOX_PIN`. The v0.2.0-alpha AppImage on the Releases page is built with it.
 
 What works: the menus, the OPTIONS screen with this port's own settings page,
 the attract demo, saving and loading, and the missions tried so far.
 
 Tested by hand (a person playing, in a window, with a controller):
-- Missions A-1, A-2 and B-1, without problems.
-- The current build, briefly.
+- Missions A-1, A-2 and B-1, without problems, in earlier builds.
 - On an NVIDIA RTX 4070 and an AMD Radeon integrated GPU (RADV), both on Linux.
 
 Tested by script (automatic runs, no player):
@@ -187,9 +186,10 @@ Not tested yet:
 - Windows: there is no Windows build.
 
 Known problems:
-- On the Steam Deck this toolkit version shows about one frame in twenty late
-  (50 ms instead of 33 ms) in missions; the previous version did not. Being
-  looked at in AntBox.
+- On some graphics cards AntBox can rarely read drawing data as zeros, so something
+  could be missing or misplaced for a moment. Not seen in this game so far.
+- Without a graphics driver for Vulkan 1.3 the message calls the game "Takedawn". It
+  means this game.
 - The opening cutscene before scenario B ended at once in play sessions; it
   plays in scripted runs.
 - The sound could stop for good during a mission, rarely (once in 34 scripted runs, on

@@ -18,4 +18,7 @@ void wr_pc_page_draw(void);
 void wr_menu_sound(uint32_t sound);
 void wr_cursor_select(uint32_t fe, uint32_t item);
 
+/* Ends the game as closing its window does; why goes to the log. */
+void wr_quit_game(const char *why);
+
 #endif
